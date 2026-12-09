@@ -163,19 +163,22 @@
         $("t-nr").textContent = nr;
         $("t-vraag").textContent = v.tekst;
         const w = mijn[staat.set + staat.v];
-        $("antwoord").hidden = v.soort === "kies" || v.soort === "plekken";
+        const tikken = v.soort === "kies" || v.soort === "meerkeuze";
+        $("antwoord").hidden = tikken || v.soort === "plekken";
         $("plekken").hidden = v.soort !== "plekken";
         if (v.soort === "plekken") {
           const oud = (w || "").split("|");
           const opties = (gekozen) => `<option value="">Niemand</option>` + v.namen.map((n) => `<option ${n === gekozen ? "selected" : ""}>${S.esc(n)}</option>`).join("");
           $("plekken").innerHTML = Array.from({ length: v.plekken }, (_, p) => `<label><span>${p + 1}</span><select aria-label="Plek ${p + 1}">${opties(oud[p])}</select></label>`).join("");
         } else $("plekken").innerHTML = "";
-        $("inleveren").hidden = v.soort === "kies";
+        $("inleveren").hidden = tikken;
         $("antwoord").value = w || "";
         $("antwoord").inputMode = v.soort === "schatting" ? "decimal" : "text";
         $("antwoord").placeholder = v.soort === "schatting" ? "Jullie schatting" + (v.eenheid ? ` (${v.eenheid})` : "") : "Jullie antwoord";
-        $("knoppen").hidden = v.soort !== "kies";
-        $("knoppen").innerHTML = v.soort === "kies" ? Array.from({ length: v.keuzes }, (_, i) => `<button type="button" data-k="${i + 1}" class="${String(i + 1) === w ? "aan" : ""}">${i + 1}</button>`).join("") : "";
+        $("knoppen").hidden = !tikken;
+        $("knoppen").classList.toggle("mk", v.soort === "meerkeuze");
+        $("knoppen").innerHTML = v.soort === "kies" ? Array.from({ length: v.keuzes }, (_, i) => `<button type="button" data-k="${i + 1}" class="${String(i + 1) === w ? "aan" : ""}">${i + 1}</button>`).join("")
+          : v.soort === "meerkeuze" ? v.opties.map((o, i) => `<button type="button" data-k="${S.esc(o)}" class="${o === w ? "aan" : ""}"><b>${"ABCDEF"[i]}</b>${S.esc(o)}</button>`).join("") : "";
         $("t-beeld").innerHTML = "";
         if (v.beeld && !beelden[v.beeld]) verb.stuur({ type: "beeld", pad: v.beeld });
         tekenBeeld();
