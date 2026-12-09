@@ -1,0 +1,7 @@
+# Niet online: het grote scherm, de vragen met antwoorden, de beelden en de muziek.
+scherm.html
+vragen.js
+beelden/
+muziek/
+*.cmd
+.impeccable/

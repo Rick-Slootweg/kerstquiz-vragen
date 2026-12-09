@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#060b1d">
+<title>De Vragenronde</title>
+<link rel="stylesheet" href="stijl.css">
+</head>
+<body class="begin">
+  <main>
+    <div class="label">17 december · Leeff &amp; Gift Stories</div>
+    <h1>De Vragenronde</h1>
+    <form onsubmit="event.preventDefault(); location.href='team.html?k=' + encodeURIComponent(this.k.value.trim().toUpperCase())">
+      <label for="k">Code van het grote scherm</label>
+      <div style="display:flex;gap:12px"><input id="k" name="k" maxlength="4" autocomplete="off" required>
+      <button class="knop">Meedoen</button></div>
+    </form>
+  </main>
+</body>
+</html>
