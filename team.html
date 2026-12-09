@@ -151,7 +151,7 @@
       $("w-tekst").textContent = t ? "Kijk naar het grote scherm. De eerste vraag komt zo." : "Even verbinden met het grote scherm…";
       return toon("s-wacht");
     }
-    const nr = `Vraag ${staat.v + 1} van ${staat.aantal}`;
+    const nr = staat.nummer || `Vraag ${staat.v + 1} van ${staat.aantal}`;
     if (staat.fase === "vraag") {
       if (nieuw) {
         const v = staat.vraag;
