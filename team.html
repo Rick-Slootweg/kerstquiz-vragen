@@ -39,6 +39,7 @@
   <form id="antwoord-form">
     <input id="antwoord" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" maxlength="60" aria-label="Jullie antwoord">
     <div class="knoppen" id="knoppen" hidden></div>
+    <div class="plekken" id="plekken" hidden></div>
     <button class="knop vol" id="inleveren">Inleveren</button>
   </form>
   <div class="binnen" id="binnen" hidden>Ingeleverd<b id="binnen-wat"></b><span class="zacht" style="font-weight:500">Aanpassen mag zolang de tijd loopt.</span></div>
@@ -113,7 +114,11 @@
     if (navigator.vibrate) navigator.vibrate(30);
     tekenBinnen();
   }
-  $("antwoord-form").onsubmit = (e) => { e.preventDefault(); lever($("antwoord").value.trim()); $("antwoord").blur(); };
+  $("antwoord-form").onsubmit = (e) => {
+    e.preventDefault();
+    if (staat && staat.vraag && staat.vraag.soort === "plekken") return lever([...$("plekken").querySelectorAll("select")].map((s) => s.value).join("|"));
+    lever($("antwoord").value.trim()); $("antwoord").blur();
+  };
   // Een nummer kiezen levert meteen in; nog een keer tikken op een ander nummer past aan.
   $("knoppen").addEventListener("click", (e) => {
     const b = e.target.closest("[data-k]"); if (!b) return;
@@ -132,7 +137,7 @@
     const v = staat.vraag;
     const w = mijn[staat.set + staat.v];
     $("binnen").hidden = w == null;
-    $("binnen-wat").textContent = w == null ? "" : v.soort === "kies" ? "Plek " + w : w;
+    $("binnen-wat").textContent = w == null ? "" : v.soort === "kies" ? "Plek " + w : v.soort === "plekken" ? "alle plekken" : w;
     $("inleveren").textContent = w == null ? "Inleveren" : "Aanpassen";
   }
   function tekenBeeld() {
@@ -158,7 +163,13 @@
         $("t-nr").textContent = nr;
         $("t-vraag").textContent = v.tekst;
         const w = mijn[staat.set + staat.v];
-        $("antwoord").hidden = v.soort === "kies";
+        $("antwoord").hidden = v.soort === "kies" || v.soort === "plekken";
+        $("plekken").hidden = v.soort !== "plekken";
+        if (v.soort === "plekken") {
+          const oud = (w || "").split("|");
+          const opties = (gekozen) => `<option value="">Niemand</option>` + v.namen.map((n) => `<option ${n === gekozen ? "selected" : ""}>${S.esc(n)}</option>`).join("");
+          $("plekken").innerHTML = Array.from({ length: v.plekken }, (_, p) => `<label><span>${p + 1}</span><select aria-label="Plek ${p + 1}">${opties(oud[p])}</select></label>`).join("");
+        } else $("plekken").innerHTML = "";
         $("inleveren").hidden = v.soort === "kies";
         $("antwoord").value = w || "";
         $("antwoord").inputMode = v.soort === "schatting" ? "decimal" : "text";
@@ -188,6 +199,8 @@
       $("u-kop").className = "groot " + (goed ? "goed" : "fout");
       $("u-kop").textContent = goed ? (omgezet ? "Toch goed! +1" : "Goed! +1") : (omgezet ? "Toch fout" : "Helaas");
       const n = u.naast[ik.id]; let w = u.wat[ik.id]; if (w && staat.vraag && staat.vraag.soort === "kies") w = "Plek " + w;
+      const pg = u.plekgoed && u.plekgoed[ik.id];
+      if (w && staat.vraag && staat.vraag.soort === "plekken") w = pg != null ? `${pg} van ${staat.vraag.plekken} plekken goed` : "ingeleverd";
       $("u-ons").innerHTML = w ? `Jullie antwoord: <b>${S.esc(w)}</b>${n != null ? ` (${S.getal(n)} ernaast)` : ""}` : "Jullie hadden geen antwoord.";
       $("u-antwoord").innerHTML = u.antwoord ? `Het goede antwoord: <b>${S.esc(u.antwoord)}</b>` : "";
       $("u-stand").textContent = `Jullie staan op ${t.totaal} ${t.totaal === 1 ? "punt" : "punten"} · plek ${plaatsVan(t)} van ${staat.teams.length}` + (omgezet ? " · door de quizmaster aangepast" : "");
