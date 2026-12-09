@@ -347,3 +347,6 @@ h1,h2,h3 { text-wrap: balance; }
 .tel .knoppen.mk button b { flex: none; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: rgba(255, 255, 255, 0.14); font-size: 1rem; }
 .tel .knoppen.mk button.aan b { background: var(--inkt); color: var(--goud); }
 .knop[hidden] { display: none; }
+/* Stoelendans op de telefoon/iPad: de plattegrond kleiner, zodat de keuzelijsten zonder scrollen in beeld staan. */
+#s-vraag:has(#plekken:not([hidden])) .telbeeld { align-self: center; max-width: 100%; }
+#s-vraag:has(#plekken:not([hidden])) .telbeeld img { width: auto; max-width: 100%; max-height: 32vh; margin: 0 auto; }
