@@ -1,6 +1,7 @@
 // Gedeelde hulpjes voor het grote scherm en de telefoons.
 (function () {
-  const TEAMKLEUREN = ["#ff4f93", "#22c7e8", "#3ddc84", "#ffa927", "#8b6cff", "#ff6b3d"];
+  // Geen groen en geen rood: die betekenen goed en fout.
+  const TEAMKLEUREN = ["#22c7e8", "#ffa927", "#b48cff", "#ff5fc8", "#f2e15a", "#7aa7ff"];
 
   function getal(x) {
     return Math.round(x).toLocaleString("nl-NL");
@@ -57,5 +58,36 @@
     return LOKAAL ? String(url).replace(/^https:\/\/rick-slootweg\.github\.io\/kerstquiz-([a-z]+)\//, "/$1/") : url;
   }
 
-  window.Spel = { TEAMKLEUREN, getal, verbind, willekeurigeCode, id, esc, adres, LOKAAL };
+
+  // Iconen (eigen tekening, één lijndikte).
+  const ICOON = {
+    goed: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    fout: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+    vraag: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9.2a3 3 0 1 1 4.2 2.8c-.8.4-1.2 1-1.2 1.8v.7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="18" r="1.5" fill="currentColor"/></svg>',
+  };
+
+  // Bevestigen in de eigen stijl in plaats van een browservenster op de beamer.
+  // Enter = ja, Escape = nee. Geeft een Promise<boolean>.
+  function bevestig(tekst, ja = "Ja", nee = "Annuleren") {
+    return new Promise((klaar) => {
+      const el = document.createElement("div");
+      el.className = "bevestig";
+      el.innerHTML = `<div class="bevestig-kaart" role="alertdialog" aria-modal="true"><p></p><div class="bevestig-knoppen"><button class="knop omlijnd" data-a="0">${esc(nee)} <kbd>Esc</kbd></button><button class="knop" data-a="1">${esc(ja)} <kbd>Enter</kbd></button></div></div>`;
+      el.querySelector("p").textContent = tekst;
+      document.body.appendChild(el);
+      const sluit = (a) => { document.removeEventListener("keydown", toets, true); el.remove(); klaar(a); };
+      const toets = (e) => {
+        if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); sluit(true); }
+        else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); sluit(false); }
+        else e.stopPropagation();
+      };
+      // Staat de focus in een ingebed spel, haal hem terug naar deze pagina zodat Enter en Escape hier aankomen.
+      if (document.activeElement && document.activeElement.tagName === "IFRAME") document.activeElement.blur();
+      document.addEventListener("keydown", toets, true);
+      el.addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (b) sluit(b.dataset.a === "1"); });
+      window.focus();
+    });
+  }
+
+  window.Spel = { TEAMKLEUREN, getal, verbind, willekeurigeCode, id, esc, adres, LOKAAL, ICOON, bevestig };
 })();

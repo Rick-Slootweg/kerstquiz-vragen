@@ -12,11 +12,11 @@
 
 <section class="s" id="s-meld">
   <div class="midden">
-    <div class="label">Kerstquiz 2026</div>
     <h1>De Vragenronde</h1>
-    <p class="uitleg">Eén telefoon per team. Vul jullie teamnaam in.</p>
+    <p class="uitleg">Eén telefoon per team.</p>
     <form id="meld-form">
-      <input id="naam" maxlength="20" placeholder="Teamnaam" autocomplete="off" required>
+      <label for="naam">Teamnaam (maximaal 16 tekens)</label>
+      <input id="naam" maxlength="16" autocomplete="off" required>
       <button class="knop vol">Meedoen</button>
     </form>
     <p class="fout" id="meld-fout"></p>
@@ -24,34 +24,39 @@
 </section>
 
 <section class="s" id="s-wacht">
+  <div class="teamchip" id="w-chip"></div>
   <div class="midden">
-    <div class="wie" id="w-wie"></div>
     <h1 id="w-kop">Jullie doen mee</h1>
     <p class="uitleg" id="w-tekst">Kijk naar het grote scherm. De eerste vraag komt zo.</p>
   </div>
 </section>
 
 <section class="s" id="s-vraag">
-  <div class="vkop"><span class="label" id="t-nr"></span><span id="t-tijd"></span></div>
+  <div class="vkop"><span class="teamchip" id="v-chip"></span><span id="t-tijd"></span></div>
+  <div class="vkop"><span class="label" id="t-nr"></span></div>
   <div class="tvraag" id="t-vraag"></div>
+  <div class="telbeeld" id="t-beeld" hidden></div>
   <form id="antwoord-form">
-    <input id="antwoord" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" maxlength="60">
+    <input id="antwoord" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" maxlength="60" aria-label="Jullie antwoord">
     <div class="knoppen" id="knoppen" hidden></div>
     <button class="knop vol" id="inleveren">Inleveren</button>
   </form>
-  <div class="binnen" id="binnen" hidden>Ingeleverd<b id="binnen-wat"></b><span class="zacht" style="font-weight:500">Je kunt het nog aanpassen zolang de tijd loopt.</span></div>
+  <div class="binnen" id="binnen" hidden>Ingeleverd<b id="binnen-wat"></b><span class="zacht" style="font-weight:500">Aanpassen mag zolang de tijd loopt.</span></div>
 </section>
 
 <section class="s" id="s-uitslag">
+  <div class="teamchip" id="u-chip"></div>
   <div class="midden">
-    <div class="label" id="u-nr"></div>
+    <div class="vkop"><span class="label" id="u-nr"></span></div>
     <div class="groot" id="u-kop"></div>
-    <p class="uitleg" id="u-tekst"></p>
+    <p class="regel" id="u-ons"></p>
+    <p class="regel" id="u-antwoord"></p>
+    <p class="regel zacht" id="u-stand"></p>
     <div class="lijst" id="u-lijst"></div>
   </div>
 </section>
 
-<div id="verbinding"></div>
+<div id="verbinding" role="status"></div>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -64,21 +69,26 @@
   const kamer = (new URLSearchParams(location.search).get("k") || "").toUpperCase();
   if (!kamer) { location.href = "index.html"; return; }
   const OPSLAG = "vragen-team-" + kamer;
+  const KQ = window.KQ && window.KQ.actief ? window.KQ : null;
   let ik = null;
   try { ik = JSON.parse(localStorage.getItem(OPSLAG)); } catch {}
   // In De Kerstquiz is het team al aangemeld: niet opnieuw vragen.
-  if (window.KQ && KQ.actief && KQ.ik) { ik = { id: KQ.ik.id, naam: String(KQ.ik.naam).slice(0, 20) }; localStorage.setItem(OPSLAG, JSON.stringify(ik)); }
+  if (KQ && KQ.ik) { ik = { id: KQ.ik.id, naam: String(KQ.ik.naam).slice(0, 16) }; localStorage.setItem(OPSLAG, JSON.stringify(ik)); }
   let staat = null, gezienOp = 0, verschil = 0;
-  let mijn = {};      // vraag -> mijn antwoord (laatst verstuurd)
-  let keuze = null;
+  const start = Date.now();
+  let mijn = {};          // set+vraag -> ons laatst verstuurde antwoord
+  let oordeelGezien = {}; // set+vraag -> goed/fout zoals we het eerst zagen (om omzetten te melden)
+  const beelden = {};     // pad -> data-URL
 
   const verb = S.verbind(kamer, opBericht);
   function opBericht(m) {
-    if (!m || m.type !== "staat") return;
+    if (!m) return;
+    if (m.type === "beelddata" && m.pad && m.data) { beelden[m.pad] = m.data; tekenBeeld(); return; }
+    if (m.type !== "staat") return;
     const vorigeSleutel = staat ? staat.set + staat.fase + staat.v : "";
     staat = m; gezienOp = Date.now(); verschil = m.nu - Date.now();
+    document.body.dataset.set = m.set || "";
     if (ik && !m.teams.find((t) => t.id === ik.id)) meld();
-    // Antwoord nog niet binnen bij het scherm: opnieuw sturen.
     if (ik && m.fase === "vraag" && mijn[m.set + m.v] != null && !m.binnen.includes(ik.id)) stuurAntwoord(mijn[m.set + m.v]);
     teken(vorigeSleutel !== m.set + m.fase + m.v);
   }
@@ -90,38 +100,53 @@
     e.preventDefault();
     const naam = $("naam").value.trim();
     if (!naam) return;
-    if (staat && staat.teams.some((t) => t.naam.toLowerCase() === naam.toLowerCase())) { $("meld-fout").textContent = "Die naam is al gekozen."; return; }
+    if (staat && staat.teams.some((t) => t.naam.toLowerCase() === naam.toLowerCase())) { $("meld-fout").textContent = "Die naam is al gekozen. Kies een andere."; return; }
     ik = { id: S.id(), naam };
     localStorage.setItem(OPSLAG, JSON.stringify(ik));
     meld(); teken(true);
   };
   function stuurAntwoord(w) { verb.stuur({ type: "antwoord", id: ik.id, v: staat.v, waarde: w }); }
-  $("antwoord-form").onsubmit = (e) => {
-    e.preventDefault();
-    if (!staat || staat.fase !== "vraag") return;
-    const w = staat.vraag.soort === "kies" ? keuze : $("antwoord").value.trim();
-    if (w == null || w === "") return;
+  function lever(w) {
+    if (!staat || staat.fase !== "vraag" || w == null || w === "") return;
     mijn[staat.set + staat.v] = String(w);
     stuurAntwoord(String(w));
     if (navigator.vibrate) navigator.vibrate(30);
-    $("antwoord").blur();
     tekenBinnen();
-  };
+  }
+  $("antwoord-form").onsubmit = (e) => { e.preventDefault(); lever($("antwoord").value.trim()); $("antwoord").blur(); };
+  // Een nummer kiezen levert meteen in; nog een keer tikken op een ander nummer past aan.
+  $("knoppen").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-k]"); if (!b) return;
+    $("knoppen").querySelectorAll("button").forEach((x) => x.classList.toggle("aan", x === b));
+    lever(b.dataset.k);
+  });
 
   function toon(id) { ["s-meld", "s-wacht", "s-vraag", "s-uitslag"].forEach((s) => $(s).classList.toggle("aan", s === id)); }
-  function wij() { return staat && staat.teams.find((t) => t.id === ik.id); }
+  const wij = () => staat && staat.teams.find((t) => t.id === ik.id);
+  function chip() {
+    const t = wij();
+    const html = t ? `<span class="stip" style="background:${t.kleur}"></span>${S.esc(t.naam)}` : ik ? S.esc(ik.naam) : "";
+    ["w-chip", "v-chip", "u-chip"].forEach((id) => { $(id).innerHTML = html; $(id).style.setProperty("--k", t ? t.kleur : "transparent"); });
+  }
   function tekenBinnen() {
+    const v = staat.vraag;
     const w = mijn[staat.set + staat.v];
     $("binnen").hidden = w == null;
-    $("binnen-wat").textContent = w == null ? "" : staat.vraag.soort === "kies" ? "Plek " + w : w;
+    $("binnen-wat").textContent = w == null ? "" : v.soort === "kies" ? "Plek " + w : w;
     $("inleveren").textContent = w == null ? "Inleveren" : "Aanpassen";
   }
+  function tekenBeeld() {
+    const p = staat && staat.vraag && staat.vraag.beeld;
+    $("t-beeld").hidden = !p || !beelden[p];
+    if (p && beelden[p] && !$("t-beeld").querySelector(`img[data-p="${p}"]`)) $("t-beeld").innerHTML = `<img data-p="${S.esc(p)}" src="${beelden[p]}" alt="Plattegrond">`;
+  }
+  const plaatsVan = (t) => 1 + staat.teams.filter((x) => x.totaal > t.totaal).length;
+
   function teken(nieuw) {
     if (!ik) return toon("s-meld");
+    chip();
     const t = wij();
-    const wieHtml = t ? `<span class="stip" style="background:${t.kleur};color:${t.kleur}"></span>${S.esc(t.naam)}` : S.esc(ik.naam);
     if (!staat || staat.fase === "lobby" || !t) {
-      $("w-wie").innerHTML = wieHtml;
       $("w-kop").textContent = staat ? staat.naam : "Jullie doen mee";
       $("w-tekst").textContent = t ? "Kijk naar het grote scherm. De eerste vraag komt zo." : "Even verbinden met het grote scherm…";
       return toon("s-wacht");
@@ -134,42 +159,46 @@
         $("t-vraag").textContent = v.tekst;
         const w = mijn[staat.set + staat.v];
         $("antwoord").hidden = v.soort === "kies";
+        $("inleveren").hidden = v.soort === "kies";
         $("antwoord").value = w || "";
-        $("antwoord").inputMode = v.soort === "schatting" ? "numeric" : "text";
+        $("antwoord").inputMode = v.soort === "schatting" ? "decimal" : "text";
         $("antwoord").placeholder = v.soort === "schatting" ? "Jullie schatting" + (v.eenheid ? ` (${v.eenheid})` : "") : "Jullie antwoord";
         $("knoppen").hidden = v.soort !== "kies";
-        keuze = w || null;
-        $("knoppen").innerHTML = v.soort === "kies" ? Array.from({ length: v.keuzes }, (_, i) => `<button type="button" data-k="${i + 1}" class="${String(i + 1) === keuze ? "aan" : ""}">${i + 1}</button>`).join("") : "";
+        $("knoppen").innerHTML = v.soort === "kies" ? Array.from({ length: v.keuzes }, (_, i) => `<button type="button" data-k="${i + 1}" class="${String(i + 1) === w ? "aan" : ""}">${i + 1}</button>`).join("") : "";
+        $("t-beeld").innerHTML = "";
+        if (v.beeld && !beelden[v.beeld]) verb.stuur({ type: "beeld", pad: v.beeld });
+        tekenBeeld();
         tekenBinnen();
       }
       return toon("s-vraag");
     }
-    // dicht, uitslag of einde
-    const u = staat.uitslag;
     $("u-nr").textContent = staat.fase === "einde" ? staat.naam : nr;
-    $("u-lijst").innerHTML = "";
-    if (staat.fase === "dicht") {
-      $("u-kop").className = "groot"; $("u-kop").textContent = "Tijd is om";
-      $("u-tekst").textContent = (staat.binnen.includes(ik.id) ? "Jullie antwoord is binnen." : "Geen antwoord ingeleverd.") + " Kijk naar het grote scherm.";
-    } else if (staat.fase === "uitslag" && u) {
+    $("u-lijst").innerHTML = ""; $("u-ons").textContent = ""; $("u-antwoord").textContent = ""; $("u-stand").textContent = "";
+    const binnen = staat.binnen.includes(ik.id);
+    if (staat.fase === "dicht" || staat.fase === "nakijk") {
+      $("u-kop").className = "groot";
+      $("u-kop").textContent = staat.fase === "dicht" ? "Tijd is om" : "Wordt nagekeken…";
+      $("u-ons").textContent = binnen ? "Jullie antwoord is binnen." : "Geen antwoord ingeleverd.";
+      $("u-antwoord").textContent = "Kijk naar het grote scherm.";
+    } else if (staat.fase === "uitslag" && staat.uitslag) {
+      const u = staat.uitslag, sleutel = staat.set + staat.v;
       const goed = !!u.goed[ik.id];
+      if (oordeelGezien[sleutel] == null) oordeelGezien[sleutel] = goed;
+      const omgezet = oordeelGezien[sleutel] !== goed;
       $("u-kop").className = "groot " + (goed ? "goed" : "fout");
-      $("u-kop").textContent = goed ? "Goed! +1" : "Helaas";
-      $("u-tekst").textContent = u.antwoord ? `Het antwoord: ${u.antwoord}` : "Kijk naar het grote scherm.";
+      $("u-kop").textContent = goed ? (omgezet ? "Toch goed! +1" : "Goed! +1") : (omgezet ? "Toch fout" : "Helaas");
+      const n = u.naast[ik.id]; let w = u.wat[ik.id]; if (w && staat.vraag && staat.vraag.soort === "kies") w = "Plek " + w;
+      $("u-ons").innerHTML = w ? `Jullie antwoord: <b>${S.esc(w)}</b>${n != null ? ` (${S.getal(n)} ernaast)` : ""}` : "Jullie hadden geen antwoord.";
+      $("u-antwoord").innerHTML = u.antwoord ? `Het goede antwoord: <b>${S.esc(u.antwoord)}</b>` : "";
+      $("u-stand").textContent = `Jullie staan op ${t.totaal} ${t.totaal === 1 ? "punt" : "punten"} · plek ${plaatsVan(t)} van ${staat.teams.length}` + (omgezet ? " · door de quizmaster aangepast" : "");
       if (nieuw && goed && navigator.vibrate) navigator.vibrate([60, 40, 120]);
     } else {
       $("u-kop").className = "groot"; $("u-kop").textContent = "Eindstand";
-      $("u-tekst").textContent = "";
       const rij = [...staat.teams].sort((a, b) => b.totaal - a.totaal);
-      $("u-lijst").innerHTML = rij.map((x) => `<div class="rij ${x.id === ik.id ? "wij" : ""}"><span class="plaats">${rij.findIndex((y) => y.totaal === x.totaal) + 1}</span><span class="stip" style="background:${x.kleur};color:${x.kleur}"></span><span>${S.esc(x.naam)}</span><b>${x.totaal}</b></div>`).join("");
+      $("u-lijst").innerHTML = rij.map((x) => `<div class="rij ${x.id === ik.id ? "wij" : ""}"><span class="plaats">${plaatsVan(x)}</span><span class="stip" style="background:${x.kleur}"></span><span class="nm">${S.esc(x.naam)}</span><b>${x.totaal}</b></div>`).join("");
     }
     toon("s-uitslag");
   }
-  $("knoppen").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-k]"); if (!b) return;
-    keuze = b.dataset.k;
-    $("knoppen").querySelectorAll("button").forEach((x) => x.classList.toggle("aan", x === b));
-  });
 
   // Klok en verbinding
   setInterval(() => {
@@ -179,7 +208,9 @@
       $("t-tijd").textContent = staat.pauze ? "pauze" : sec;
       $("t-tijd").classList.toggle("krap", sec <= 10);
     }
-    $("verbinding").textContent = gezienOp && Date.now() - gezienOp > 8000 ? "Verbinding met het grote scherm kwijt…" : "";
+    if (!gezienOp && Date.now() - start > 7000) $("verbinding").innerHTML = `Geen spel gevonden met code ${S.esc(kamer)}. Klopt de code op het grote scherm? <a href="index.html">Andere code invullen</a>`;
+    else if (gezienOp && Date.now() - gezienOp > 8000) $("verbinding").textContent = "Verbinding met het grote scherm kwijt…";
+    else $("verbinding").textContent = "";
   }, 250);
   teken(true);
 })();
