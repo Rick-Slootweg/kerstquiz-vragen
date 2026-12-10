@@ -370,3 +370,15 @@ h1,h2,h3 { text-wrap: balance; }
 @media (prefers-reduced-motion: reduce) {
   [data-set="raadsels"] #lobby h1 { animation: none !important; background-size: 100% 100%; color: #16161a; }
 }
+
+/* Doorlopende effecten op de lobbytitel, net als in de aankondiging van De Kerstquiz (10 dec 2026). */
+/* Muziek: het neonbord hapert af en toe. */
+[data-set="muziek"] #lobby h1 { animation: kqNeon 8s linear 1s infinite; }
+@keyframes kqNeon { 0%, 86%, 100% { opacity: 1; } 87% { opacity: 0.2; text-shadow: none; } 88% { opacity: 1; } 90% { opacity: 0.35; text-shadow: none; } 91.5% { opacity: 1; } }
+/* Algemene kennis: een glans die over de letters trekt. */
+[data-set="kennis"] #lobby h1 {
+  background: linear-gradient(105deg, var(--ivoor) 0 40%, #fffbe9 47%, var(--goud) 50%, #fffbe9 53%, var(--ivoor) 60% 100%) 0 0 / 300% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; animation: kqVeeg 7s ease-in-out 1s infinite;
+}
+@keyframes kqVeeg { 0%, 60% { background-position: 100% 0; } 85%, 100% { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { [data-set="muziek"] #lobby h1, [data-set="kennis"] #lobby h1 { animation: none !important; } }
