@@ -350,3 +350,23 @@ h1,h2,h3 { text-wrap: balance; }
 /* Stoelendans op de telefoon/iPad: de plattegrond kleiner, zodat de keuzelijsten zonder scrollen in beeld staan. */
 #s-vraag:has(#plekken:not([hidden])) .telbeeld { align-self: center; max-width: 100%; }
 #s-vraag:has(#plekken:not([hidden])) .telbeeld img { width: auto; max-width: 100%; max-height: 32vh; margin: 0 auto; }
+
+/* Plaatjesraadsels-lobby: dezelfde gele markeerstift als in de aankondiging van De Kerstquiz, en die blijft
+   bewegen: de stift gaat over de titel, blijft even staan, veegt weg en komt terug. */
+[data-set="raadsels"] #lobby h1 {
+  justify-self: start; width: fit-content; margin-left: -0.22em; padding: 0.1em 0.22em 0.14em;
+  --stift-uit: var(--ivoor); --stift-aan: #16161a; color: var(--stift-aan);
+  background: linear-gradient(#ffd84d, #ffd84d) no-repeat 0 0 / 100% 100%;
+  animation: stiftLus 9s var(--curve) 400ms infinite both;
+}
+@keyframes stiftLus {
+  0%     { background-size: 0% 100%;   background-position: 0 0;    color: var(--stift-uit); }
+  9%     { background-size: 100% 100%; background-position: 0 0;    color: var(--stift-aan); }
+  80%    { background-size: 100% 100%; background-position: 0 0;    color: var(--stift-aan); }
+  80.1%  { background-size: 100% 100%; background-position: 100% 0; color: var(--stift-aan); }
+  89%    { background-size: 0% 100%;   background-position: 100% 0; color: var(--stift-uit); }
+  100%   { background-size: 0% 100%;   background-position: 100% 0; color: var(--stift-uit); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-set="raadsels"] #lobby h1 { animation: none !important; background-size: 100% 100%; color: #16161a; }
+}
